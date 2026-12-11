@@ -192,9 +192,10 @@ function NS.CreateConfigWindow()
     title:SetPoint("TOPLEFT", 24, -20)
     title:SetText("|cffffd100MyQuestPlates|r")
 
+    local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "1.0.4"
     local subtitle = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     subtitle:SetPoint("TOPLEFT", 24, -40)
-    subtitle:SetText("v1.0.0 -- Quest icons & progress on default nameplates")
+    subtitle:SetText("v" .. ver .. " -- Quest icons & progress on default nameplates")
 
     -- Close Button
     local closeBtn = CreateFrame("Button", nil, win, "UIPanelCloseButton")
@@ -368,11 +369,13 @@ local function RegisterBlizzardOptions()
         openBtn:SetPoint("TOPLEFT", 16, -80)
         openBtn:SetText("Open MyQuestPlates Config")
         openBtn:SetScript("OnClick", function()
-            if _G.SettingsPanel and _G.SettingsPanel.IsShown and _G.SettingsPanel:IsShown() then
-                pcall(function() _G.SettingsPanel:Hide() end)
-            end
-            if _G.InterfaceOptionsFrame and _G.InterfaceOptionsFrame.IsShown and _G.InterfaceOptionsFrame:IsShown() then
-                pcall(function() _G.InterfaceOptionsFrame:Hide() end)
+            if not InCombatLockdown() then
+                if _G.SettingsPanel and _G.SettingsPanel.IsShown and _G.SettingsPanel:IsShown() then
+                    pcall(function() _G.SettingsPanel:Hide() end)
+                end
+                if _G.InterfaceOptionsFrame and _G.InterfaceOptionsFrame.IsShown and _G.InterfaceOptionsFrame:IsShown() then
+                    pcall(function() _G.InterfaceOptionsFrame:Hide() end)
+                end
             end
             NS.ToggleConfig()
         end)

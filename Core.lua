@@ -238,32 +238,8 @@ local CREATURE_PREFIXES = {
     ["giant"] = true, ["huge"] = true, ["small"] = true, ["tiny"] = true,
     ["starving"] = true, ["mangled"] = true, ["rabid"] = true, ["diseased"] = true,
     ["feral"] = true, ["wild"] = true, ["savage"] = true, ["vicious"] = true,
-    ["scouting"] = true, ["patrolling"] = true, ["wandering"] = true,
-    ["defias"] = true, ["riverpaw"] = true, ["rockjaw"] = true, ["frostmane"] = true,
-    ["timber"] = true, ["mangy"] = true, ["plainstrider"] = true,
-    ["forest"] = true, ["mountain"] = true, ["swamp"] = true, ["jungle"] = true,
-    ["black"] = true, ["red"] = true, ["blue"] = true, ["green"] = true, ["white"] = true,
-    ["crag"] = true, ["valley"] = true, ["ridge"] = true, ["loch"] = true,
-    ["duskwood"] = true, ["westfall"] = true, ["redridge"] = true,
+    ["scouting"] = true, ["patrolling"] = true, ["wandering"] = true, ["mangy"] = true,
 }
-
-local function CleanUnitName(unitName)
-    if not unitName or IsSecretValue(unitName) then return "" end
-    local words = {}
-    for w in string.gmatch(unitName, "%S+") do
-        table.insert(words, w)
-    end
-    while #words > 0 and CREATURE_PREFIXES[string.lower(words[1])] do
-        table.remove(words, 1)
-    end
-    if #words > 0 then
-        local res = table.concat(words, " ")
-        if string.len(res) >= 3 then
-            return res
-        end
-    end
-    return unitName
-end
 
 local function CleanTargetName(targetName)
     if not targetName or IsSecretValue(targetName) then return "" end
@@ -281,30 +257,6 @@ local function CleanTargetName(targetName)
         end
     end
     return targetName
-end
-
-local function WordBoundaryMatch(haystack, needle)
-    if not haystack or not needle or haystack == "" or needle == "" then return false end
-    local pattern = "(^|%s|%p)" .. needle .. "($|%s|%p)"
-    return string.find(haystack, pattern) ~= nil
-end
-
-local function CompoundWordMatch(uClean, tClean)
-    if not uClean or not tClean then return false end
-    local uLen = string.len(uClean)
-    local tLen = string.len(tClean)
-    if uLen < 3 or tLen < 3 then return false end
-
-    if uLen >= tLen then
-        if string.sub(uClean, 1, tLen) == tClean or string.sub(uClean, -tLen) == tClean then
-            return true
-        end
-    else
-        if string.sub(tClean, 1, uLen) == uClean or string.sub(tClean, -uLen) == uClean then
-            return true
-        end
-    end
-    return false
 end
 
 local function GetNameVariants(str)
@@ -376,17 +328,22 @@ local function LookupQuestItemDrop(targetName, unitName, numNpcId)
     return false
 end
 
+local function HasQuestItemDropData(targetName)
+    if not targetName or targetName == "" then return false end
+    local targetVars = GetNameVariants(targetName)
+    for tVar in pairs(targetVars) do
+        if (NS.QuestItemNPCs and NS.QuestItemNPCs[tVar]) or (NS.QuestItemDrops and NS.QuestItemDrops[tVar]) then
+            return true
+        end
+    end
+    return false
+end
+
 local STOP_WORDS = {
     ["in"] = true, ["at"] = true, ["near"] = true, ["the"] = true,
     ["of"] = true, ["and"] = true, ["or"] = true, ["for"] = true,
     ["slain"] = true, ["killed"] = true, ["defeated"] = true,
     ["any"] = true, ["from"] = true, ["to"] = true, ["with"] = true,
-}
-
-local SHORT_CREATURE_WORDS = {
-    ["orc"] = true, ["owl"] = true, ["cat"] = true, ["pig"] = true,
-    ["ape"] = true, ["rat"] = true, ["bat"] = true, ["cow"] = true,
-    ["dog"] = true,
 }
 
 local function GetSingularWord(w)
@@ -408,17 +365,6 @@ local function GetSingularWord(w)
     end
     return s
 end
-
-local GROUP_PREFIXES = {
-    defias = true, scarlet = true, syndicate = true, venture = true,
-    riverpaw = true, blackrock = true, bloodscalp = true, skullsplitter = true,
-    kurzen = true, wastewander = true, southsea = true, bloodsail = true,
-    kolkar = true, galak = true, grimtotem = true, boulderfist = true,
-    crushridge = true, dragonmaw = true, darkshore = true, ashenvale = true,
-    darkspear = true, stormwind = true, ironforge = true, orgrimmar = true,
-    murloc = true, gnoll = true, kobold = true, trogg = true,
-    harpy = true, centaur = true, quillboar = true, furbolg = true,
-}
 
 local function IsNameMatch(unitName, targetName, isItem)
     if not unitName or not targetName or IsSecretValue(unitName) or IsSecretValue(targetName) then return false end
@@ -689,9 +635,8 @@ function NS.UpdateQuestLogCache()
                                 isComplete = (qData.IsComplete == 1 or qData.isComplete == true),
                             }
 
-                            local objIdx = 0
-                            for _, obj in pairs(qData.Objectives) do
-                                objIdx = objIdx + 1
+                            for k, obj in pairs(qData.Objectives) do
+                                local objIdx = obj.Index or k
                                 local oText = obj.Description or ""
                                 local target = ExtractTargetName(oText)
                                 if target == "" or string.len(target) < 3 then
@@ -737,10 +682,11 @@ function NS.UpdateQuestLogCache()
                                         local nId = tonumber(spawnId) or (type(spawnData) == "table" and tonumber(spawnData.Id))
                                         local sName = (type(spawnData) == "table" and spawnData.Name and spawnData.Name ~= "") and spawnData.Name or nil
 
-                                        -- Validate item drops against clean drop database (prevents Questie 0.0017% fluke drop leakage)
+                                        -- Validate item drops against clean drop database when drop data exists (prevents Questie 0.0017% fluke drop leakage)
                                         local allowSpawn = true
                                         if kind == "loot" or obj.Type == "item" then
-                                            if not LookupQuestItemDrop(target, sName, nId) and not LookupQuestItemDrop(oText, sName, nId) then
+                                            local hasData = HasQuestItemDropData(target) or HasQuestItemDropData(oText)
+                                            if hasData and not LookupQuestItemDrop(target, sName, nId) and not LookupQuestItemDrop(oText, sName, nId) then
                                                 allowSpawn = false
                                             end
                                         end
@@ -782,7 +728,8 @@ function NS.UpdateQuestLogCache()
                                             if itemData and itemData.Sources then
                                                 for _, src in pairs(itemData.Sources) do
                                                     if src.Type == "monster" and src.Id then
-                                                        if LookupQuestItemDrop(target, nil, src.Id) or LookupQuestItemDrop(oText, nil, src.Id) then
+                                                        local hasData = HasQuestItemDropData(target) or HasQuestItemDropData(oText)
+                                                        if not hasData or LookupQuestItemDrop(target, nil, src.Id) or LookupQuestItemDrop(oText, nil, src.Id) then
                                                             foundItemSources = true
                                                             LinkNpcToQuestRequirement(src.Id, reqRecord)
                                                         end
@@ -937,7 +884,7 @@ function NS.UpdateQuestLogCache()
                             })
 
                             -- Map from QuestKillNPCs and QuestKillMobs
-                            if questID then
+                            if questID and oKind ~= "loot" then
                                 if NS.QuestKillNPCs and NS.QuestKillNPCs[questID] then
                                     for npcKId in pairs(NS.QuestKillNPCs[questID]) do
                                         LinkNpcToQuestRequirement(npcKId, reqRecord)
@@ -1261,13 +1208,15 @@ function NS.ResolveQuestForUnit(unit)
         local keep = true
 
         -- 1. STRICT LOOT VALIDATION:
-        -- Verify with our clean >= 5.0% Wowhead Forever drop database.
+        -- Verify with our clean >= 5.0% Wowhead Forever drop database when drop data exists.
         -- Completely blocks 0.0017% fluke drops (e.g. Goretusk Liver on Defias Smugglers).
         if cand.kind == "loot" then
             local itemName = cand.targetName or cand.description
             if itemName and itemName ~= "" then
                 local cleanItem = ExtractTargetName(itemName)
-                if not LookupQuestItemDrop(itemName, unitName, numNpcId) and
+                local hasData = HasQuestItemDropData(itemName) or (cleanItem ~= "" and HasQuestItemDropData(cleanItem))
+                if hasData and
+                   not LookupQuestItemDrop(itemName, unitName, numNpcId) and
                    not LookupQuestItemDrop(cleanItem, unitName, numNpcId) then
                     keep = false
                 end
@@ -1510,6 +1459,10 @@ local function ApplyFramePosition(f, plate)
             f:SetPoint("CENTER", plate, "CENTER", halfW + x + size / 2, y)
         elseif point == "TOP" then
             f:SetPoint("CENTER", plate, "CENTER", x, 15 + y + size / 2)
+        elseif point == "TOPLEFT" then
+            f:SetPoint("CENTER", plate, "CENTER", -(halfW + x + size / 2), 15 + y + size / 2)
+        elseif point == "TOPRIGHT" then
+            f:SetPoint("CENTER", plate, "CENTER", halfW + x + size / 2, 15 + y + size / 2)
         else
             f:SetPoint("CENTER", plate, "CENTER", -(halfW + x + size / 2), y)
         end
@@ -1534,6 +1487,7 @@ local function ApplyFramePosition(f, plate)
 
     local fontSize = (NS.db and NS.db.fontSize) or 10
     f.Text:SetFont(STANDARD_TEXT_FONT, fontSize, "OUTLINE")
+    f._lastAnchor = anchor
 end
 
 function NS.RefreshAllPlatePositions()
@@ -1624,7 +1578,9 @@ local function UpdatePlateIndicator(plate, unit)
         f:Hide()
         return
     end
-    f._unit = unit
+    if string.sub(unit, 1, 9) == "nameplate" then
+        f._unit = unit
+    end
 
     local okExists, exists = pcall(UnitExists, unit)
     if okExists and not IsSecretValue(exists) and exists == false then
@@ -1642,7 +1598,10 @@ local function UpdatePlateIndicator(plate, unit)
     f._activeRequirements = allReqs
     f._chosenReq = chosenReq
 
-    ApplyFramePosition(f, plate)
+    local currentAnchor = plate.mpFrame or plate.UnitFrame or plate
+    if f._lastAnchor ~= currentAnchor then
+        ApplyFramePosition(f, plate)
+    end
     f.Icon:SetTexture(texture)
 
     if NS.db and NS.db.showProgressText and progress and not IsSecretValue(progress) and progress ~= "" then
@@ -1773,7 +1732,8 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         if UnitExists("target") then
             local plate = C.GetNamePlateForUnit("target")
             if plate then
-                UpdatePlateIndicator(plate, "target")
+                local npUnit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit) or (PlateFrames[plate] and PlateFrames[plate]._unit)
+                UpdatePlateIndicator(plate, npUnit or "target")
             end
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" or

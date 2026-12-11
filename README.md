@@ -12,7 +12,6 @@ A lightweight, high-performance World of Warcraft addon tailored for **WoW: Fore
 - 🔢 **Progress Counts**: Shows real-time progress text (e.g. `3/8`, `0/1`) directly with the icon.
 - 🔄 **Questie Synergy**: If Questie is installed, MyQuestPlates directly hooks Questie's objective database and icon sets.
 - 🛡️ **Native Fallback**: If Questie is absent or disabled, MyQuestPlates functions 100% standalone using Blizzard's tooltip scanner and Quest Log leaderboards.
-- 🎯 **Target Frame Indicator**: Optional quest indicator on your target unit frame.
 - ⚡ **Zero-Garbage Pooling**: Uses frame pooling so nameplate spawning never triggers garbage collection hitches or FPS drops.
 - 🎛️ **In-Game Settings**: Full configuration panel to adjust anchor position (Left, Right, Above), scale, X/Y offsets, font sizes, and filters.
 
@@ -31,4 +30,4 @@ A lightweight, high-performance World of Warcraft addon tailored for **WoW: Fore
 ## Installation
 
 Ensure the folder is located at:
-`World of Warcraft\_classic_beta_\Interface\AddOns\MyQuestPlates\`
+`World of Warcraft\_forever_\Interface\AddOns\MyQuestPlates\`
